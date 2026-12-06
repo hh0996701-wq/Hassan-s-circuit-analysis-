@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Circuit Sim v4.3 — DC Circuit Simulator (MNA Solver)</title>
+<style>
+:root{--bg-void:#030711;--bg-panel:rgba(9,19,36,.88);--bg-card:rgba(13,28,52,.82);--bg-card-hover:rgba(19,41,74,.95);--border-hud:rgba(0,229,255,.24);--border-glow:rgba(0,229,255,.65);--border-sub:rgba(148,163,184,.16);--cyan:#00e5ff;--green:#22e584;--amber:#ffbe2e;--red:#ff4d6d;--red-dim:rgba(255,77,109,.16);--text-primary:#eef6ff;--text-secondary:#8fb3d4;--text-muted:#587596;--mono:"JetBrains Mono","Fira Code",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;--sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:radial-gradient(circle at 18% 12%,rgba(0,229,255,.08),transparent 42%),radial-gradient(circle at 82% 85%,rgba(14,165,233,.09),transparent 45%),var(--bg-void);color:var(--text-primary);min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden}
+input,select,button{font-family:inherit}
+.hud-header{background:linear-gradient(180deg,rgba(10,22,42,.96),rgba(6,13,26,.96));border-bottom:1px solid var(--border-hud);padding:10px 18px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;box-shadow:0 4px 24px rgba(0,0,0,.6)}
+@media(max-width:1024px){.hud-header{grid-template-columns:1fr}}
+.brand-block{display:flex;align-items:center;gap:11px}
+.brand-icon{width:38px;height:38px;border-radius:8px;border:1px solid var(--border-glow);background:rgba(0,229,255,.1);display:grid;place-items:center;box-shadow:0 0 16px rgba(0,229,255,.25);color:var(--cyan)}
+.brand-title{font-family:var(--mono);font-size:16px;font-weight:700;letter-spacing:.04em;color:#fff}
+.brand-title span{color:var(--cyan)}
+.brand-sub{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--text-secondary);text-transform:uppercase}
+.sim-status-bar{background:rgba(4,11,22,.85);border:1px solid var(--border-hud);border-radius:8px;padding:6px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.sim-status-title{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--text-secondary);text-transform:uppercase}
+.sim-status-live{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--green)}
+.sim-status-live.paused{color:var(--amber)}
+.sim-status-live.error{color:var(--red)}
+.sim-telemetry{font-family:var(--mono);font-size:11px;color:var(--text-secondary)}
+.hud-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.hud-btn{background:rgba(11,25,48,.9);border:1px solid var(--border-hud);color:var(--text-primary);border-radius:6px;padding:6px 10px;font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.04em;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s ease}
+.hud-btn:hover{background:rgba(0,229,255,.14);border-color:var(--cyan);color:#fff;box-shadow:0 0 12px rgba(0,229,255,.2)}
+.hud-btn.run-btn{background:linear-gradient(180deg,rgba(0,229,255,.28),rgba(2,132,199,.35));border-color:var(--cyan);color:#fff}
+.hud-btn.danger{border-color:rgba(255,77,109,.45);color:#ff9eb0}
+.hud-btn.danger:hover{background:rgba(255,77,109,.18);border-color:var(--red)}
+.eda-grid{display:grid;grid-template-columns:204px minmax(0,1fr) 288px;gap:12px;padding:12px 16px 16px;flex:1;align-items:stretch}
+@media(max-width:1180px){.eda-grid{grid-template-columns:196px minmax(0,1fr)}.analytics-col{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
+@media(max-width:780px){.eda-grid{grid-template-columns:1fr;padding:10px}.library-rail{flex-direction:row;flex-wrap:wrap}}
+.hud-panel{background:var(--bg-panel);border:1px solid var(--border-hud);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:inset 0 0 24px rgba(0,229,255,.03),0 8px 24px rgba(0,0,0,.45)}
+.panel-hdr{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary);border-bottom:1px solid var(--border-sub);padding-bottom:6px;display:flex;align-items:center;justify-content:space-between}
+.library-rail{display:flex;flex-direction:column;gap:6px}
+.lib-item{background:var(--bg-card);border:1px solid var(--border-sub);border-radius:7px;padding:7px 8px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .14s ease;text-align:left;width:100%;color:var(--text-primary)}
+.lib-item:hover{background:var(--bg-card-hover);border-color:rgba(0,229,255,.45)}
+.lib-item.active{background:rgba(0,229,255,.15);border-color:var(--cyan);box-shadow:0 0 12px rgba(0,229,255,.2)}
+.lib-symbol{width:28px;height:22px;flex-shrink:0;display:grid;place-items:center;color:var(--cyan)}
+.lib-label{font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.04em}
+.lib-note{font-size:10.5px;color:var(--text-secondary);line-height:1.35;padding:4px 2px}
+.selected-inspector{background:rgba(0,229,255,.07);border:1px solid var(--border-hud);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.selected-inspector.empty{opacity:.65;border-style:dashed}
+.sel-insp-top{display:flex;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:11px;font-weight:700;color:var(--cyan)}
+.sel-insp-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.schematic-shell{position:relative;display:flex;flex-direction:column;min-height:540px}
+.schematic-top-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-family:var(--mono);font-size:10.5px;color:var(--text-secondary);padding:0 2px 4px}
+.schematic-canvas-wrap{position:relative;flex:1;border-radius:8px;overflow:hidden;border:1px solid rgba(0,229,255,.3);background:#040913;min-height:440px}
+canvas#schematicCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.schematic-bottom-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px}
+.hud-pill-group{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.hud-mini-pill{background:var(--bg-card);border:1px solid var(--border-hud);color:var(--text-primary);border-radius:5px;padding:5px 9px;font-family:var(--mono);font-size:10.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;transition:all .14s ease}
+.hud-mini-pill:hover:not(:disabled){border-color:var(--cyan);background:rgba(0,229,255,.14);color:#fff}
+.hud-mini-pill:disabled{opacity:.4;cursor:not-allowed}
+.hud-mini-pill.on{border-color:var(--cyan);color:var(--cyan);background:rgba(0,229,255,.12)}
+.hud-mini-pill.danger-pill{border-color:rgba(255,77,109,.45);color:#ff9eb0}
+.hud-mini-pill.danger-pill:hover:not(:disabled){border-color:var(--red);background:rgba(255,77,109,.18);color:#fff}
+.selection-toolbar{position:absolute;z-index:28;background:rgba(6,16,33,.96);border:1.5px solid var(--cyan);border-radius:8px;padding:5px 7px;box-shadow:0 0 20px rgba(0,229,255,.3),0 8px 20px rgba(0,0,0,.75);display:none;align-items:center;gap:5px;white-space:nowrap}
+.selection-toolbar.open{display:inline-flex}
+.sel-bar-tag{font-family:var(--mono);font-size:10.5px;font-weight:700;color:var(--cyan);padding:0 4px;border-right:1px solid var(--border-sub)}
+.value-popover{position:absolute;z-index:32;background:rgba(8,19,38,.98);border:1.5px solid var(--cyan);border-radius:8px;padding:8px 10px;box-shadow:0 0 24px rgba(0,229,255,.28),0 12px 28px rgba(0,0,0,.75);display:none;flex-direction:column;gap:6px;min-width:214px}
+.value-popover.open{display:flex}
+.popover-hdr{display:flex;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:11px;font-weight:700;color:var(--cyan)}
+.popover-row{display:flex;gap:5px;align-items:center}
+.popover-num{width:88px;background:#030812;border:1px solid var(--border-hud);color:#fff;border-radius:5px;padding:4px 6px;font-family:var(--mono);font-size:12.5px}
+.popover-unit{background:#030812;border:1px solid var(--border-hud);color:var(--cyan);border-radius:5px;padding:4px 5px;font-family:var(--mono);font-size:11px;font-weight:600}
+.popover-num:focus,.popover-unit:focus{outline:none;border-color:var(--cyan)}
+.popover-presets{display:flex;flex-wrap:wrap;gap:4px}
+.preset-btn{background:var(--bg-card);border:1px solid var(--border-sub);color:var(--text-secondary);border-radius:4px;padding:2px 6px;font-family:var(--mono);font-size:10px;cursor:pointer}
+.preset-btn:hover{border-color:var(--cyan);color:#fff}
+.popover-footer-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;border-top:1px solid var(--border-sub);padding-top:6px;margin-top:2px}
+.analytics-col{display:flex;flex-direction:column;gap:10px}
+.gauges-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gauge-card{background:var(--bg-card);border:1px solid var(--border-sub);border-radius:8px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.gauge-label{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;color:var(--text-secondary);text-transform:uppercase}
+.gauge-sub{font-family:var(--mono);font-size:9.5px;color:var(--text-muted)}
+.scope-box{background:#040913;border:1px solid var(--border-sub);border-radius:7px;padding:6px}
+canvas#scopeCanvas{display:block;width:100%;height:82px}
+.mini-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px}
+.mini-table th,.mini-table td{padding:4px 5px;border-bottom:1px solid var(--border-sub);text-align:left}
+.mini-table th{font-size:9.5px;color:var(--text-secondary);text-transform:uppercase}
+.val-pos{color:var(--green);font-weight:600}
+.val-neg{color:var(--amber);font-weight:600}
+.matrix-pre{background:#040913;border:1px solid var(--border-sub);border-radius:7px;padding:7px;font-family:var(--mono);font-size:10px;color:#9ec5ea;overflow:auto;white-space:pre;max-height:132px}
+.err-strip{background:var(--red-dim);border:1px solid rgba(255,77,109,.5);color:#ffb3c1;border-radius:6px;padding:6px 10px;font-family:var(--mono);font-size:11px;display:none}
+.err-strip.show{display:block}
+.inline-edit-list{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto}
+.inline-comp-row{display:flex;align-items:center;justify-content:space-between;gap:4px;background:var(--bg-card);border:1px solid var(--border-sub);border-radius:6px;padding:4px 6px;font-family:var(--mono);font-size:10.5px}
+.inline-comp-row.selected{border-color:var(--cyan);background:rgba(0,229,255,.1)}
+.tiny-input{width:56px;background:#040913;border:1px solid var(--border-hud);color:#fff;border-radius:4px;padding:2px 4px;font-family:var(--mono);font-size:10.5px;text-align:right}
+.tiny-select{background:#040913;border:1px solid var(--border-hud);color:var(--cyan);border-radius:4px;padding:2px;font-family:var(--mono);font-size:10px}
+.row-icon-btn{background:transparent;border:1px solid var(--border-sub);color:var(--text-secondary);border-radius:4px;padding:1px 4px;font-family:var(--mono);font-size:10px;cursor:pointer}
+.row-icon-btn:hover{border-color:var(--cyan);color:#fff}
+.row-icon-btn.del:hover{border-color:var(--red);color:#ff9eb0}
+.analysis-status{font-family:var(--mono);font-size:11px;padding:6px 10px;border-radius:6px;border:1px solid rgba(255,77,109,.5);background:var(--red-dim);color:#ffb3c1}
+.analysis-status.pending{border-color:var(--border-hud);background:rgba(0,229,255,.07);color:var(--text-secondary)}
+.analysis-status.ok{border-color:rgba(34,229,132,.5);background:rgba(34,229,132,.14);color:#7bf7b8}
+.analysis-pre{max-height:260px;font-size:10.5px;color:#d8f8ff}
+.analysis-pre:empty{display:none}
+</style>
+</head>
+<body>
+<header class="hud-header">
+  <div class="brand-block">
+    <div class="brand-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>
+    </div>
+    <div>
+      <div class="brand-title">CIRCUIT SIM <span>v4.3</span></div>
+      <div class="brand-sub">DC CIRCUIT SIMULATOR · MNA SOLVER</div>
+    </div>
+  </div>
+  <div class="sim-status-bar">
+    <div class="sim-status-title">DC CIRCUIT SIMULATOR v4.3</div>
+    <div id="liveStatusText" class="sim-status-live paused">● READY — PRESS SOLVE</div>
+    <div id="simTelemetryText" class="sim-telemetry">Time: 0.0s | Solver: MNA Nodal | Not solved yet</div>
+  </div>
+  <div class="hud-controls">
+    <button id="btnPause" class="hud-btn" type="button">❚❚ PAUSE</button>
+    <button id="btnRunMna" class="hud-btn run-btn" type="button">▶ SOLVE</button>
+    <button id="btnPreset" class="hud-btn" type="button">⚡ DIVIDER</button>
+    <button id="btnExport" class="hud-btn" type="button">⬇ EXPORT</button>
+    <button id="btnClear" class="hud-btn danger" type="button">✕ CLEAR</button>
+  </div>
+</header>
+
+<main class="eda-grid">
+  <aside class="hud-panel">
+    <div class="panel-hdr"><span>COMPONENT LIBRARY</span><span id="toolCodeBadge" style="color:var(--cyan)">SELECT</span></div>
+    <div class="library-rail">
+      <button id="toolSelect" class="lib-item active" type="button"><span class="lib-symbol">↖</span><span class="lib-label">SELECT / TAP</span></button>
+      <button id="toolResistor" class="lib-item" type="button"><span class="lib-symbol"><svg width="26" height="14" viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 7h5l2-4 3 8 3-8 3 8 2-4h7"/></svg></span><span class="lib-label">RESISTOR</span></button>
+      <button id="toolSource" class="lib-item" type="button"><span class="lib-symbol"><svg width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="8" y1="3" x2="8" y2="17"/><line x1="15" y1="6" x2="15" y2="14" stroke-width="2.4"/><line x1="1" y1="10" x2="8" y2="10"/><line x1="15" y1="10" x2="23" y2="10"/></svg></span><span class="lib-label">DC BATTERY</span></button>
+      <button id="toolWire" class="lib-item" type="button"><span class="lib-symbol"><svg width="26" height="14" viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="4" cy="7" r="2.2" fill="currentColor"/><line x1="4" y1="7" x2="24" y2="7"/><circle cx="24" cy="7" r="2.2" fill="currentColor"/></svg></span><span class="lib-label">WIRE TRACE</span></button>
+      <button id="toolGround" class="lib-item" type="button"><span class="lib-symbol"><svg width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.7"><line x1="12" y1="2" x2="12" y2="10"/><line x1="4" y1="10" x2="20" y2="10"/><line x1="7" y1="14" x2="17" y2="14"/><line x1="10" y1="18" x2="14" y2="18"/></svg></span><span class="lib-label">GROUND (0V)</span></button>
+    </div>
+    <div id="selectedInspector" class="selected-inspector">
+      <div class="sel-insp-top"><span id="selInspName">SELECTED: NONE</span><span id="selInspType" style="font-size:9.5px;color:var(--text-secondary)">—</span></div>
+      <div class="sel-insp-actions">
+        <button id="inspRotateBtn" class="hud-mini-pill" type="button" title="Rotate 90° clockwise">↻ ROTATE</button>
+        <button id="inspRemoveBtn" class="hud-mini-pill danger-pill" type="button" title="Remove component">🗑 REMOVE</button>
+      </div>
+    </div>
+    <div class="lib-note"><strong>Click any component</strong> to Rotate or Remove it. <strong>Tap any value pill</strong> (<code>1 kΩ</code>, <code>12 V</code>) to edit its value. Wires connect along their whole length.</div>
+    <div class="panel-hdr"><span>ACTIVE PARTS</span><span id="partCountText" style="color:var(--cyan)">0</span></div>
+    <div id="sidebarPartsList" class="inline-edit-list"></div>
+  </aside>
+
+  <section class="hud-panel schematic-shell">
+    <div class="schematic-top-strip">
+      <span>SCHEMATIC VIEW — <strong style="color:var(--green)">ACTIVE</strong></span>
+      <span id="cursorGridReadout">GRID (0, 0)</span>
+    </div>
+    <div id="errorStrip" class="err-strip"></div>
+    <div id="schematicStage" class="schematic-canvas-wrap">
+      <canvas id="schematicCanvas"></canvas>
+      <div id="selectionToolbar" class="selection-toolbar" role="toolbar" aria-label="Selected component actions">
+        <span id="selBarTag" class="sel-bar-tag">R1</span>
+        <button id="selBarEditBtn" class="hud-mini-pill on" type="button" title="Edit value">✎ EDIT</button>
+        <button id="selBarRotateBtn" class="hud-mini-pill" type="button" title="Rotate 90°">↻ ROTATE</button>
+        <button id="selBarRemoveBtn" class="hud-mini-pill danger-pill" type="button" title="Remove component">🗑 REMOVE</button>
+      </div>
+      <div id="valuePopover" class="value-popover" role="dialog" aria-label="Edit component value">
+        <div class="popover-hdr"><span id="popoverLabel">R1 VALUE</span><button id="popoverCloseBtn" class="hud-mini-pill" type="button">✕</button></div>
+        <div class="popover-row">
+          <input id="popoverNumInput" class="popover-num" type="number" step="any" />
+          <select id="popoverUnitSelect" class="popover-unit"></select>
+          <button id="popoverSetBtn" class="hud-mini-pill on" type="button">SET</button>
+        </div>
+        <div id="popoverPresets" class="popover-presets"></div>
+        <div class="popover-footer-actions">
+          <button id="popoverRotateBtn" class="hud-mini-pill" type="button">↻ ROTATE</button>
+          <button id="popoverRemoveBtn" class="hud-mini-pill danger-pill" type="button">🗑 REMOVE</button>
+        </div>
+      </div>
+    </div>
+    <div class="schematic-bottom-bar">
+      <div class="hud-pill-group">
+        <button id="btnZoomOut" class="hud-mini-pill" type="button">−</button>
+        <span id="zoomReadout" class="hud-mini-pill on">ZOOM 100%</span>
+        <button id="btnZoomIn" class="hud-mini-pill" type="button">+</button>
+        <button id="btnGridToggle" class="hud-mini-pill on" type="button">GRID: ON</button>
+      </div>
+      <div class="hud-pill-group">
+        <button id="btnRotateSel" class="hud-mini-pill" type="button">↻ ROTATE (R)</button>
+        <button id="btnDeleteSel" class="hud-mini-pill danger-pill" type="button">🗑 REMOVE (DEL)</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="analytics-col">
+    <div class="hud-panel">
+      <div class="panel-hdr"><span>LIVE ANALYTICS</span><span style="color:var(--cyan)">MNA DC</span></div>
+      <div class="gauges-row">
+        <div class="gauge-card">
+          <span class="gauge-label">POWER</span>
+          <svg width="76" height="76" viewBox="0 0 80 80">
+            <circle cx="40" cy="40" r="31" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="6"/>
+            <circle id="powerGaugeArc" cx="40" cy="40" r="31" fill="none" stroke="#00e5ff" stroke-width="6" stroke-linecap="round" stroke-dasharray="194.8" stroke-dashoffset="194.8" transform="rotate(-90 40 40)"/>
+            <text id="powerGaugeVal" x="40" y="38" text-anchor="middle" fill="#ffffff" font-family="monospace" font-size="11" font-weight="700">0 W</text>
+            <text x="40" y="51" text-anchor="middle" fill="#8fb3d4" font-family="monospace" font-size="8">TOTAL</text>
+          </svg>
+          <span class="gauge-sub">DC DISSIPATION</span>
+        </div>
+        <div class="gauge-card">
+          <span class="gauge-label">CURRENT</span>
+          <svg width="76" height="76" viewBox="0 0 80 80">
+            <circle cx="40" cy="40" r="31" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="6"/>
+            <circle id="currentGaugeArc" cx="40" cy="40" r="31" fill="none" stroke="#22e584" stroke-width="6" stroke-linecap="round" stroke-dasharray="194.8" stroke-dashoffset="194.8" transform="rotate(-90 40 40)"/>
+            <text id="currentGaugeVal" x="40" y="38" text-anchor="middle" fill="#ffffff" font-family="monospace" font-size="11" font-weight="700">0 A</text>
+            <text x="40" y="51" text-anchor="middle" fill="#8fb3d4" font-family="monospace" font-size="8">PEAK</text>
+          </svg>
+          <span class="gauge-sub">BRANCH FLOW</span>
+        </div>
+      </div>
+      <div class="panel-hdr"><span>POTENTIAL TELEMETRY</span><span style="color:var(--green)">LIVE</span></div>
+      <div class="scope-box"><canvas id="scopeCanvas"></canvas></div>
+    </div>
+    <div class="hud-panel">
+      <div class="panel-hdr"><span>ANALYSIS RESULTS</span><span style="color:var(--green)">SOLVE</span></div>
+      <div id="analysisStatus" class="analysis-status pending">Ready. Build a circuit, then press SOLVE to see the results.</div>
+      <pre id="analysisResults" class="matrix-pre analysis-pre"></pre>
+    </div>
+    <div class="hud-panel">
+      <div class="panel-hdr"><span>NODE VOLTAGES</span><span>V (DC)</span></div>
+      <table class="mini-table"><thead><tr><th>NODE</th><th>VERTICES</th><th>VOLTAGE</th></tr></thead><tbody id="nodeVoltagesBody"></tbody></table>
+    </div>
+    <div class="hud-panel">
+      <div class="panel-hdr"><span>BRANCH CURRENTS</span><span>I / P</span></div>
+      <table class="mini-table"><thead><tr><th>BRANCH</th><th>CURRENT</th><th>POWER</th></tr></thead><tbody id="branchCurrentsBody"></tbody></table>
+    </div>
+    <div class="hud-panel">
+      <div class="panel-hdr"><span>MNA MATRIX (A·x = b)</span><span>SOLVER</span></div>
+      <pre id="matrixPre" class="matrix-pre">Initializing MNA...</pre>
+    </div>
+  </aside>
+</main>
+
+<script>
+(function () {
+  const GRID_STEP = 74;
+  const GRID_COLS = 8;
+  const GRID_ROWS = 5;
+  const MONO = '"JetBrains Mono","Fira Code",ui-monospace,Menlo,Consolas,monospace';
+  const $ = (id) => document.getElementById(id);
+
+  const canvas = $("schematicCanvas");
+  const ctx = canvas.getContext("2d");
+  const scopeCanvas = $("scopeCanvas");
+  const scopeCtx = scopeCanvas.getContext("2d");
+  const stage = $("schematicStage");
+
+  const liveStatusText = $("liveStatusText");
+  const simTelemetryText = $("simTelemetryText");
+  const cursorGridReadout = $("cursorGridReadout");
+  const errorStrip = $("errorStrip");
+  const toolCodeBadge = $("toolCodeBadge");
+  const partCountText = $("partCountText");
+  const sidebarPartsList = $("sidebarPartsList");
+  const nodeVoltagesBody = $("nodeVoltagesBody");
+  const branchCurrentsBody = $("branchCurrentsBody");
+  const matrixPre = $("matrixPre");
+  const analysisStatus = $("analysisStatus");
+  const analysisResults = $("analysisResults");
+
+  const selectedInspector = $("selectedInspector");
+  const selInspName = $("selInspName");
+  const selInspType = $("selInspType");
+  const inspRotateBtn = $("inspRotateBtn");
+  const inspRemoveBtn = $("inspRemoveBtn");
+
+  const selectionToolbar = $("selectionToolbar");
+  const selBarTag = $("selBarTag");
+  const selBarEditBtn = $("selBarEditBtn");
+  const selBarRotateBtn = $("selBarRotateBtn");
+  const selBarRemoveBtn = $("selBarRemoveBtn");
+
+  const popover = $("valuePopover");
+  const popoverLabel = $("popoverLabel");
+  const popoverNumInput = $("popoverNumInput");
+  const popoverUnitSelect = $("popoverUnitSelect");
+  const popoverSetBtn = $("popoverSetBtn");
+  const popoverCloseBtn = $("popoverCloseBtn");
+  const popoverPresets = $("popoverPresets");
+  const popoverRotateBtn = $("popoverRotateBtn");
+  const popoverRemoveBtn = $("popoverRemoveBtn");
+
+  const powerGaugeArc = $("powerGaugeArc");
+  const currentGaugeArc = $("currentGaugeArc");
+  const powerGaugeVal = $("powerGaugeVal");
+  const currentGaugeVal = $("currentGaugeVal");
+  const zoomReadout = $("zoomReadout");
+  const btnGridToggle = $("btnGridToggle");
+  const btnPause = $("btnPause");
+  const btnRotateSel = $("btnRotateSel");
+  const btnDeleteSel = $("btnDeleteSel");
+
+  const state = {
+    tool: "select",
+    components: [],
+    selectedId: null,
+    editingId: null,
+    dragStart: null,
+    hoverGrid: null,
+    valueHitBoxes: [],
+    solution: null,
+    zoom: 1.0,   // user zoom
+    fit: 1.0,    // responsive fit-to-viewport factor
+    eff: 1.0,    // zoom * fit (drawing scale)
+    offX: 0,
+    offY: 0,
+    W: 820,
+    H: 500,
+    showGrid: true,
+    paused: false,
+    simSeconds: 0,
+    particles: [],
+    scopeHistory: [],
+    nextIdx: { V: 1, R: 1, W: 1, G: 1 }
+  };
+
+  /* ---------- Formatting ---------- */
+  const SI_PREFIXES = [[1e6, "M"], [1e3, "k"], [1, ""], [1e-3, "m"], [1e-6, "µ"]];
+  function fmtSI(num, unit, digits = 2) {
+    if (!isFinite(num)) return "ERR";
+    const abs = Math.abs(num);
+    if (abs === 0) return `0 ${unit}`;
+    for (let i = 0; i < SI_PREFIXES.length; i++) {
+      const [mult, pre] = SI_PREFIXES[i];
+      if (abs >= mult) {
+        let idx = i;
+        // If rounding pushes the value to 1000, move up to the next larger prefix.
+        if (Math.abs(+(num / mult).toFixed(digits)) >= 1000 && i > 0) idx = i - 1;
+        const [m2, p2] = SI_PREFIXES[idx];
+        return `${+(num / m2).toFixed(digits)} ${p2}${unit}`;
+      }
+    }
+    return `${num.toExponential(1)} ${unit}`;
+  }
+
+  function splitResistance(ohms) {
+    if (ohms >= 1e6) return { v: +(ohms / 1e6).toPrecision(5), unit: "MΩ" };
+    if (ohms >= 1e3) return { v: +(ohms / 1e3).toPrecision(5), unit: "kΩ" };
+    return { v: +ohms.toPrecision(5), unit: "Ω" };
+  }
+
+  /* ---------- Coordinate helpers (all in CSS pixels) ---------- */
+  function gridToPx(gx, gy) {
+    return { x: state.offX + gx * GRID_STEP * state.eff, y: state.offY + gy * GRID_STEP * state.eff };
+  }
+
+  function pxToGrid(px, py) {
+    const gx = Math.round((px - state.offX) / (GRID_STEP * state.eff));
+    const gy = Math.round((py - state.offY) / (GRID_STEP * state.eff));
+    if (gx < 0 || gx >= GRID_COLS || gy < 0 || gy >= GRID_ROWS) return null;
+    return { x: gx, y: gy };
+  }
+
+  function getPointer(evt) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };
+  }
+
+  function resizeCanvases() {
+    const dpr = window.devicePixelRatio || 1;
+    const r = canvas.getBoundingClientRect();
+    if (r.width && r.height) {
+      state.W = r.width;
+      state.H = r.height;
+      canvas.width = Math.round(r.width * dpr);
+      canvas.height = Math.round(r.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    const sr = scopeCanvas.getBoundingClientRect();
+    if (sr.width && sr.height) {
+      scopeCanvas.width = Math.round(sr.width * dpr);
+      scopeCanvas.height = Math.round(sr.height * dpr);
+      scopeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    updateLayout();
+    drawScope();
+  }
+
+  function updateLayout() {
+    const spanX = (GRID_COLS - 1) * GRID_STEP;
+    const spanY = (GRID_ROWS - 1) * GRID_STEP;
+    state.fit = Math.max(0.45, Math.min(1.6, Math.min((state.W - 60) / spanX, (state.H - 80) / spanY)));
+    state.eff = state.zoom * state.fit;
+    state.offX = (state.W - spanX * state.eff) / 2;
+    state.offY = (state.H - spanY * state.eff) / 2 + 6;
+  }
+
+  /* ---------- Presets & tools ---------- */
+  function loadDividerPreset() {
+    closePopover();
+    state.components = [
+      { id: "V1", type: "source", x1: 1, y1: 3, x2: 1, y2: 1, value: 12 },
+      { id: "W1", type: "wire", x1: 1, y1: 1, x2: 4, y2: 1, value: 0 },
+      { id: "R1", type: "resistor", x1: 4, y1: 1, x2: 4, y2: 2, value: 1000 },
+      { id: "R2", type: "resistor", x1: 4, y1: 2, x2: 4, y2: 3, value: 2000 },
+      { id: "W2", type: "wire", x1: 4, y1: 3, x2: 1, y2: 3, value: 0 },
+      { id: "G1", type: "ground", x1: 1, y1: 3, x2: 1, y2: 3, value: 0 }
+    ];
+    state.nextIdx = { V: 2, R: 3, W: 3, G: 2 };
+    state.selectedId = "R1";
+    invalidateResults();
+  }
+
+  function setActiveTool(toolName) {
+    state.tool = toolName;
+    state.dragStart = null;
+    toolCodeBadge.textContent = toolName.toUpperCase();
+    document.querySelectorAll(".lib-item").forEach((el) => el.classList.remove("active"));
+    const idMap = { select: "toolSelect", resistor: "toolResistor", source: "toolSource", wire: "toolWire", ground: "toolGround" };
+    const btn = $(idMap[toolName]);
+    if (btn) btn.classList.add("active");
+    drawSchematic();
+  }
+
+  function addPart(type, x1, y1, x2, y2) {
+    if (type === "ground") {
+      if (state.components.some((c) => c.type === "ground" && c.x1 === x1 && c.y1 === y1)) return;
+      const id = `G${state.nextIdx.G++}`;
+      state.components.push({ id, type: "ground", x1, y1, x2: x1, y2: y1, value: 0 });
+      state.selectedId = id;
+      return;
+    }
+
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    if (dx === 0 && dy === 0) return;
+    const horizontal = Math.abs(dx) >= Math.abs(dy);
+    const endX = horizontal ? x2 : x1;
+    const endY = horizontal ? y1 : y2;
+    if (endX === x1 && endY === y1) return;
+
+    const exists = state.components.some(
+      (c) => c.type === type &&
+        ((c.x1 === x1 && c.y1 === y1 && c.x2 === endX && c.y2 === endY) ||
+         (c.x1 === endX && c.y1 === endY && c.x2 === x1 && c.y2 === y1))
+    );
+    if (exists) return;
+
+    if (type === "wire") {
+      const id = `W${state.nextIdx.W++}`;
+      state.components.push({ id, type: "wire", x1, y1, x2: endX, y2: endY, value: 0 });
+      state.selectedId = id;
+    } else if (type === "resistor") {
+      const id = `R${state.nextIdx.R++}`;
+      state.components.push({ id, type: "resistor", x1, y1, x2: endX, y2: endY, value: 1000 });
+      state.selectedId = id;
+      openPopoverFor(id);
+    } else if (type === "source") {
+      const id = `V${state.nextIdx.V++}`;
+      state.components.push({ id, type: "source", x1, y1, x2: endX, y2: endY, value: 12 });
+      state.selectedId = id;
+      openPopoverFor(id);
+    }
+  }
+
+  // Rotate 90° clockwise about the first terminal (x1, y1) so it stays connected.
+  // Falls back to counter-clockwise, then 180°, if the result would leave the grid.
+  function rotateComponentById(id) {
+    const comp = state.components.find((c) => c.id === id);
+    if (!comp || comp.type === "ground") return;
+    const dx = comp.x2 - comp.x1;
+    const dy = comp.y2 - comp.y1;
+    const candidates = [[-dy, dx], [dy, -dx], [-dx, -dy]];
+    for (const [ndx, ndy] of candidates) {
+      const nx = comp.x1 + ndx;
+      const ny = comp.y1 + ndy;
+      if (nx >= 0 && nx < GRID_COLS && ny >= 0 && ny < GRID_ROWS) {
+        comp.x2 = nx;
+        comp.y2 = ny;
+        break;
+      }
+    }
+    const wasEditing = state.editingId === id;
+    invalidateResults();
+    if (wasEditing) openPopoverFor(id); // re-anchor the popover to the moved part
+  }
+
+  function rotateSelectedPart() {
+    if (state.selectedId) rotateComponentById(state.selectedId);
+  }
+
+  function deletePart(id) {
+    if (!id) return;
+    if (state.editingId === id) closePopover();
+    state.components = state.components.filter((c) => c.id !== id);
+    if (state.selectedId === id) state.selectedId = null;
+    invalidateResults();
+  }
+
+  /* ---------- Selection UI ---------- */
+  function updateSelectionUI() {
+    const comp = state.components.find((c) => c.id === state.selectedId);
+    const hasComp = Boolean(comp);
+    const canRotate = hasComp && comp.type !== "ground";
+
+    if (!hasComp) {
+      selectedInspector.classList.add("empty");
+      selInspName.textContent = "SELECTED: NONE";
+      selInspType.textContent = "—";
+      inspRotateBtn.disabled = true;
+      inspRemoveBtn.disabled = true;
+      btnRotateSel.disabled = true;
+      btnDeleteSel.disabled = true;
+      selectionToolbar.classList.remove("open");
+      return;
+    }
+
+    selectedInspector.classList.remove("empty");
+    selInspName.textContent = `SELECTED: ${comp.id}`;
+    selInspType.textContent = comp.type.toUpperCase();
+    inspRotateBtn.disabled = !canRotate;
+    inspRemoveBtn.disabled = false;
+    btnRotateSel.disabled = !canRotate;
+    btnDeleteSel.disabled = false;
+
+    if (state.editingId === comp.id) {
+      selectionToolbar.classList.remove("open");
+      return;
+    }
+
+    const p1 = gridToPx(comp.x1, comp.y1);
+    const p2 = comp.type === "ground" ? p1 : gridToPx(comp.x2, comp.y2);
+    const cssX = (p1.x + p2.x) / 2;
+    const cssY = (p1.y + p2.y) / 2;
+
+    selBarTag.textContent = comp.id;
+    selBarEditBtn.style.display = comp.type === "resistor" || comp.type === "source" ? "inline-flex" : "none";
+    selBarRotateBtn.style.display = canRotate ? "inline-flex" : "none";
+
+    selectionToolbar.classList.add("open");
+    const tbW = selectionToolbar.offsetWidth || 180;
+    const tbH = selectionToolbar.offsetHeight || 32;
+    const left = Math.max(8, Math.min(stage.clientWidth - tbW - 8, cssX - tbW / 2));
+    const top = Math.max(8, Math.min(stage.clientHeight - tbH - 8, cssY - tbH - 26));
+    selectionToolbar.style.left = `${left}px`;
+    selectionToolbar.style.top = `${top}px`;
+  }
+
+  function hitTestValueBox(x, y) {
+    for (let i = state.valueHitBoxes.length - 1; i >= 0; i--) {
+      const b = state.valueHitBoxes[i];
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b.id;
+    }
+    return null;
+  }
+
+  function hitTestPart(x, y) {
+    let hitId = null;
+    let minD = Math.max(14, 16 * state.eff);
+    for (const c of state.components) {
+      const p1 = gridToPx(c.x1, c.y1);
+      if (c.type === "ground") {
+        const d = Math.hypot(x - p1.x, y - (p1.y + 12 * state.eff));
+        if (d < minD) { minD = d; hitId = c.id; }
+        continue;
+      }
+      const p2 = gridToPx(c.x2, c.y2);
+      const vx = p2.x - p1.x;
+      const vy = p2.y - p1.y;
+      const l2 = vx * vx + vy * vy || 1;
+      const t = Math.max(0, Math.min(1, ((x - p1.x) * vx + (y - p1.y) * vy) / l2));
+      const d = Math.hypot(x - (p1.x + t * vx), y - (p1.y + t * vy));
+      if (d < minD) { minD = d; hitId = c.id; }
+    }
+    return hitId;
+  }
+
+  /* ---------- Value popover ---------- */
+  function openPopoverFor(id) {
+    const comp = state.components.find((c) => c.id === id);
+    if (!comp || (comp.type !== "resistor" && comp.type !== "source")) return;
+
+    state.selectedId = id;
+    state.editingId = id;
+    selectionToolbar.classList.remove("open");
+
+    const p1 = gridToPx(comp.x1, comp.y1);
+    const p2 = gridToPx(comp.x2, comp.y2);
+    const cssX = (p1.x + p2.x) / 2;
+    const cssY = (p1.y + p2.y) / 2;
+
+    popoverLabel.textContent = `${comp.id} · ${comp.type === "resistor" ? "RESISTANCE" : "DC VOLTAGE"}`;
+    popoverUnitSelect.innerHTML = "";
+    popoverPresets.innerHTML = "";
+
+    const addPreset = (text, val) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "preset-btn";
+      btn.textContent = text;
+      btn.addEventListener("click", () => {
+        comp.value = val;
+        closePopover();
+        invalidateResults();
+      });
+      popoverPresets.appendChild(btn);
+    };
+
+    if (comp.type === "resistor") {
+      const split = splitResistance(comp.value);
+      popoverNumInput.value = split.v;
+      ["Ω", "kΩ", "MΩ"].forEach((u) => {
+        const opt = document.createElement("option");
+        opt.value = u;
+        opt.textContent = u;
+        if (u === split.unit) opt.selected = true;
+        popoverUnitSelect.appendChild(opt);
+      });
+      [["100Ω", 100], ["1kΩ", 1000], ["2kΩ", 2000], ["10kΩ", 10000]].forEach(([t, v]) => addPreset(t, v));
+    } else {
+      popoverNumInput.value = comp.value;
+      const opt = document.createElement("option");
+      opt.value = "V";
+      opt.textContent = "V";
+      popoverUnitSelect.appendChild(opt);
+      [["5V", 5], ["9V", 9], ["12V", 12], ["24V", 24]].forEach(([t, v]) => addPreset(t, v));
+    }
+
+    popover.classList.add("open");
+    const pw = popover.offsetWidth || 220;
+    const ph = popover.offsetHeight || 132;
+    popover.style.left = `${Math.max(8, Math.min(stage.clientWidth - pw - 8, cssX - pw / 2))}px`;
+    popover.style.top = `${Math.max(8, Math.min(stage.clientHeight - ph - 8, cssY - ph - 14))}px`;
+
+    setTimeout(() => {
+      popoverNumInput.focus();
+      popoverNumInput.select();
+    }, 10);
+  }
+
+  function applyPopoverValue() {
+    const comp = state.components.find((c) => c.id === state.editingId);
+    if (!comp) return;
+    const num = parseFloat(popoverNumInput.value);
+    if (!isFinite(num)) return;
+    if (comp.type === "resistor") {
+      if (num <= 0) return;
+      const u = popoverUnitSelect.value;
+      comp.value = num * (u === "MΩ" ? 1e6 : u === "kΩ" ? 1e3 : 1);
+    } else if (comp.type === "source") {
+      comp.value = num;
+    }
+    closePopover();
+    invalidateResults();
+  }
+
+  function closePopover() {
+    state.editingId = null;
+    popover.classList.remove("open");
+    updateSelectionUI();
+  }
+
+  popoverSetBtn.addEventListener("click", applyPopoverValue);
+  popoverCloseBtn.addEventListener("click", closePopover);
+  popoverRotateBtn.addEventListener("click", () => { if (state.editingId) rotateComponentById(state.editingId); });
+  popoverRemoveBtn.addEventListener("click", () => { if (state.editingId) deletePart(state.editingId); });
+  popoverNumInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); applyPopoverValue(); }
+    else if (e.key === "Escape") { e.preventDefault(); closePopover(); }
+  });
+
+  /* ---------- MNA solver ---------- */
+  // Gauss-Jordan elimination with partial pivoting (same method as the reference simulator).
+  function solveLinear(A, b) {
+    const n = b.length;
+    if (n === 0) return [];
+    const M = A.map((row, i) => [...row, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let pivot = c;
+      for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[pivot][c])) pivot = r;
+      if (Math.abs(M[pivot][c]) < 1e-12) return null;
+      [M[c], M[pivot]] = [M[pivot], M[c]];
+      const d = M[c][c];
+      for (let j = c; j <= n; j++) M[c][j] /= d;
+      for (let r = 0; r < n; r++) {
+        if (r === c) continue;
+        const f = M[r][c];
+        for (let j = c; j <= n; j++) M[r][j] -= f * M[c][j];
+      }
+    }
+    return M.map((row) => row[n]);
+  }
+
+  function solveMNA() {
+    const grounds = state.components.filter((c) => c.type === "ground");
+    if (grounds.length === 0) {
+      return { ok: false, error: "Cannot solve: add a Ground component and connect it to the circuit." };
+    }
+
+    // Every endpoint of every part (used for the vertex lists / on-canvas labels)
+    const verts = new Set();
+    for (const c of state.components) {
+      verts.add(`${c.x1},${c.y1}`);
+      if (c.type !== "ground") verts.add(`${c.x2},${c.y2}`);
+    }
+
+    // Union-find over grid points
+    const parent = {};
+    function find(k) {
+      if (parent[k] === undefined) parent[k] = k;
+      if (parent[k] !== k) parent[k] = find(parent[k]);
+      return parent[k];
+    }
+    function union(a, b) {
+      const ra = find(a);
+      const rb = find(b);
+      if (ra !== rb) parent[ra] = rb;
+    }
+    for (const v of verts) find(v);
+
+    // A wire joins EVERY grid point along its length, so a terminal touching the middle of a wire is connected.
+    for (const c of state.components) {
+      if (c.type !== "wire") continue;
+      const sx = Math.sign(c.x2 - c.x1);
+      const sy = Math.sign(c.y2 - c.y1);
+      const steps = Math.max(Math.abs(c.x2 - c.x1), Math.abs(c.y2 - c.y1));
+      let prev = `${c.x1},${c.y1}`;
+      for (let i = 1; i <= steps; i++) {
+        const cur = `${c.x1 + sx * i},${c.y1 + sy * i}`;
+        union(prev, cur);
+        prev = cur;
+      }
+    }
+
+    // All ground symbols are the same 0 V node
+    const gndKey = `${grounds[0].x1},${grounds[0].y1}`;
+    for (const g of grounds) union(gndKey, `${g.x1},${g.y1}`);
+    const gndRoot = find(gndKey);
+
+    const groups = new Map();
+    for (const v of verts) {
+      const r = find(v);
+      if (!groups.has(r)) groups.set(r, []);
+      groups.get(r).push(v);
+    }
+
+    // Branches in schematic order. Terminal "a" / "b" follow the reference solver:
+    // resistor a = (x1,y1), b = (x2,y2); battery a = "+" (x2,y2), b = "−" (x1,y1).
+    const brs = [];
+    for (const c of state.components) {
+      if (c.type !== "resistor" && c.type !== "source") continue;
+      if (c.type === "resistor" && !(c.value > 0)) return { ok: false, error: `INVALID VALUE: ${c.id} must be > 0 Ω.` };
+      const k1 = `${c.x1},${c.y1}`;
+      const k2 = `${c.x2},${c.y2}`;
+      const a = find(c.type === "source" ? k2 : k1);
+      const b = find(c.type === "source" ? k1 : k2);
+      if (a === b) return { ok: false, error: `Short circuit: ${c.id} has both terminals on the same node.` };
+      brs.push({ c, a, b });
+    }
+
+    // Unknown nodes come ONLY from component terminals (a dangling wire stub no longer breaks the solve).
+    const roots = [];
+    for (const br of brs) {
+      for (const r of [br.a, br.b]) if (r !== gndRoot && !roots.includes(r)) roots.push(r);
+    }
+    const nodeIdx = new Map(roots.map((r, i) => [r, i]));
+    const idx = (r) => (r === gndRoot ? -1 : nodeIdx.get(r));
+    const nodes = [
+      { name: "GND", voltage: 0, verts: groups.get(gndRoot) || [] },
+      ...roots.map((r, i) => ({ name: `N${i + 1}`, voltage: 0, verts: groups.get(r) || [], idx: i }))
+    ];
+
+    const sources = brs.filter((br) => br.c.type === "source");
+    const N = roots.length;
+    const M = sources.length;
+    const dim = N + M;
+    if (dim === 0) return { ok: false, error: "Circuit has no solvable branches." };
+
+    const A = Array.from({ length: dim }, () => new Array(dim).fill(0));
+    const rhs = new Array(dim).fill(0);
+
+    for (const br of brs) {
+      if (br.c.type !== "resistor") continue;
+      const g = 1 / br.c.value;
+      const ia = idx(br.a);
+      const ib = idx(br.b);
+      if (ia >= 0) A[ia][ia] += g;
+      if (ib >= 0) A[ib][ib] += g;
+      if (ia >= 0 && ib >= 0) { A[ia][ib] -= g; A[ib][ia] -= g; }
+    }
+
+    sources.forEach((br, k) => {
+      const row = N + k;
+      const ia = idx(br.a);
+      const ib = idx(br.b);
+      if (ia >= 0) { A[ia][row] += 1; A[row][ia] += 1; }
+      if (ib >= 0) { A[ib][row] -= 1; A[row][ib] -= 1; }
+      rhs[row] = br.c.value;
+    });
+
+    const sol = solveLinear(A, rhs);
+    if (!sol) {
+      return { ok: false, error: "Cannot solve circuit: the circuit matrix is singular. Check for floating nodes, disconnected parts, or conflicting voltage sources." };
+    }
+
+    roots.forEach((r, i) => { nodes[i + 1].voltage = sol[i]; });
+    const volt = (r) => (r === gndRoot ? 0 : sol[nodeIdx.get(r)]);
+
+    const branches = [];
+    let sIdx = 0;
+    for (const br of brs) {
+      const c = br.c;
+      const v = volt(br.a) - volt(br.b);
+      if (c.type === "resistor") {
+        const current = v / c.value; // positive = x1 → x2
+        branches.push({ id: c.id, type: "resistor", current, iPassive: current, v, power: Math.abs(current * v), x1: c.x1, y1: c.y1, x2: c.x2, y2: c.y2 });
+      } else {
+        // sol[] is the current entering the "+" terminal (passive sign). Current delivered from "−" to "+" is its negative.
+        const iPassive = sol[N + sIdx++];
+        const current = -iPassive;
+        branches.push({ id: c.id, type: "source", current, iPassive, v, power: c.value * current, x1: c.x1, y1: c.y1, x2: c.x2, y2: c.y2 });
+      }
+    }
+
+    // Analysis report (same layout as the reference simulator)
+    let analysis = "Node voltages (ground = 0 V)\n";
+    nodes.slice(1).forEach((nd, i) => { analysis += `  Node ${i + 1}: ${nd.voltage.toFixed(4)} V\n`; });
+    analysis += "\nComponent readings\n";
+    branches.forEach((br) => {
+      analysis += `  ${br.id}: V=${br.v.toFixed(4)} V, I=${br.iPassive.toFixed(6)} A (${br.type === "resistor" ? "Ω" : "V"})\n`;
+    });
+    analysis += "\nBattery current uses the passive sign (negative = supplying power).\n";
+
+    const labels = [...nodes.slice(1).map((n) => `V_${n.name}`), ...sources.map((br) => `I_${br.c.id}`)];
+    let matrixText = `x = [ ${labels.join(", ")} ]^T\n`;
+    for (let r = 0; r < dim; r++) {
+      matrixText += `[${A[r].map((v) => v.toFixed(3).padStart(7, " ")).join(" ")}] = ${rhs[r].toFixed(2)}\n`;
+    }
+
+    return { ok: true, nodes, branches, matrixText, analysis };
+  }
+
+  /* ---------- Animation data ---------- */
+  function rebuildParticles() {
+    state.particles = [];
+    if (!state.solution || !state.solution.ok) return;
+    for (const br of state.solution.branches) {
+      if (Math.abs(br.current) < 1e-12) continue;
+      for (let i = 0; i < 4; i++) state.particles.push({ branchId: br.id, t: i / 4, current: br.current });
+    }
+  }
+
+  function resetResults() {
+    errorStrip.classList.remove("show");
+    analysisStatus.className = "analysis-status pending";
+    analysisStatus.textContent = "Press SOLVE to analyse this circuit.";
+    analysisResults.textContent = "";
+    powerGaugeVal.textContent = "0 W";
+    currentGaugeVal.textContent = "0 A";
+    powerGaugeArc.style.strokeDashoffset = "194.8";
+    currentGaugeArc.style.strokeDashoffset = "194.8";
+    const pending = `<tr><td colspan="3" style="color:var(--text-muted)">Press SOLVE</td></tr>`;
+    nodeVoltagesBody.innerHTML = pending;
+    branchCurrentsBody.innerHTML = pending;
+    matrixPre.textContent = "Press SOLVE to build the MNA matrix.";
+    liveStatusText.className = "sim-status-live paused";
+    liveStatusText.textContent = state.paused ? "❚❚ SIMULATION PAUSED" : "● READY — PRESS SOLVE";
+    simTelemetryText.textContent = "Time: " + state.simSeconds.toFixed(1) + "s | Solver: MNA Nodal | Not solved yet";
+    drawScope();
+  }
+
+  function updateGaugesAndTables(sol) {
+    if (!sol.ok) {
+      errorStrip.textContent = sol.error;
+      errorStrip.classList.add("show");
+      analysisStatus.className = "analysis-status";
+      analysisStatus.textContent = sol.error;
+      analysisResults.textContent = "";
+      liveStatusText.className = "sim-status-live error";
+      liveStatusText.textContent = "● SOLVER FAULT — CHECK CIRCUIT";
+      nodeVoltagesBody.innerHTML = `<tr><td colspan="3" style="color:var(--text-muted)">No solution</td></tr>`;
+      branchCurrentsBody.innerHTML = `<tr><td colspan="3" style="color:var(--text-muted)">No solution</td></tr>`;
+      matrixPre.textContent = sol.error;
+      powerGaugeVal.textContent = "—";
+      currentGaugeVal.textContent = "—";
+      return;
+    }
+
+    errorStrip.classList.remove("show");
+    analysisStatus.className = "analysis-status ok";
+    analysisStatus.textContent = "Circuit solved successfully!";
+    analysisResults.textContent = sol.analysis;
+    if (!state.paused) {
+      liveStatusText.className = "sim-status-live";
+      liveStatusText.textContent = "● LIVE SIMULATION RUNNING";
+    }
+
+    const totalResistorPower = sol.branches.filter((b) => b.type === "resistor").reduce((acc, b) => acc + b.power, 0);
+    const peakCurrent = sol.branches.reduce((acc, b) => Math.max(acc, Math.abs(b.current)), 0);
+
+    powerGaugeVal.textContent = fmtSI(totalResistorPower, "W", 1);
+    currentGaugeVal.textContent = fmtSI(peakCurrent, "A", 1);
+
+    const circ = 194.8;
+    powerGaugeArc.style.strokeDashoffset = String(circ * (1 - Math.min(1, totalResistorPower / 2)));
+    currentGaugeArc.style.strokeDashoffset = String(circ * (1 - Math.min(1, peakCurrent / 0.2)));
+
+    nodeVoltagesBody.innerHTML = sol.nodes.map((n) => {
+      const cls = n.voltage > 1e-9 ? "val-pos" : n.voltage < -1e-9 ? "val-neg" : "";
+      const vList = n.verts.map((v) => `(${v})`).join("");
+      return `<tr><td>${n.name}</td><td style="color:var(--text-secondary);font-size:10px">${vList}</td><td class="${cls}">${n.voltage.toFixed(2)}V</td></tr>`;
+    }).join("");
+
+    branchCurrentsBody.innerHTML = sol.branches.length
+      ? sol.branches.map((br) => {
+          const cls = br.current >= 0 ? "val-pos" : "val-neg";
+          return `<tr><td>${br.id}</td><td class="${cls}">${fmtSI(br.current, "A", 2)}</td><td>${fmtSI(br.power, "W", 2)}</td></tr>`;
+        }).join("")
+      : `<tr><td colspan="3" style="color:var(--text-muted)">No branches</td></tr>`;
+
+    matrixPre.textContent = sol.matrixText;
+    simTelemetryText.textContent = `Time: ${state.simSeconds.toFixed(1)}s | Solver: MNA Nodal | Nodes: ${sol.nodes.length}`;
+  }
+
+  /* ---------- Sidebar parts list ---------- */
+  function renderSidebarParts() {
+    partCountText.textContent = String(state.components.length);
+    if (state.components.length === 0) {
+      sidebarPartsList.innerHTML = `<div style="font-size:10.5px;color:var(--text-muted)">Empty schematic. Click DIVIDER or draw parts.</div>`;
+      return;
+    }
+
+    sidebarPartsList.innerHTML = state.components.map((c) => {
+      const selCls = c.id === state.selectedId ? "selected" : "";
+      let ctrl;
+      if (c.type === "resistor") {
+        const sp = splitResistance(c.value);
+        ctrl = `<span style="display:flex;gap:2px;align-items:center">
+          <input class="tiny-input" type="number" step="any" min="0.001" data-sid="${c.id}" data-srole="v" value="${sp.v}" />
+          <select class="tiny-select" data-sid="${c.id}" data-srole="u">
+            <option value="Ω" ${sp.unit === "Ω" ? "selected" : ""}>Ω</option>
+            <option value="kΩ" ${sp.unit === "kΩ" ? "selected" : ""}>kΩ</option>
+            <option value="MΩ" ${sp.unit === "MΩ" ? "selected" : ""}>MΩ</option>
+          </select></span>`;
+      } else if (c.type === "source") {
+        ctrl = `<span style="display:flex;gap:2px;align-items:center">
+          <input class="tiny-input" type="number" step="any" data-sid="${c.id}" data-srole="v" value="${c.value}" />
+          <span style="color:var(--cyan)">V</span></span>`;
+      } else {
+        ctrl = `<span style="color:var(--text-muted);font-size:9.5px">${c.type.toUpperCase()}</span>`;
+      }
+      const rotBtn = c.type !== "ground" ? `<button type="button" class="row-icon-btn" data-rot-id="${c.id}" title="Rotate">↻</button>` : "";
+      return `<div class="inline-comp-row ${selCls}" data-row="${c.id}"><strong>${c.id}</strong>${ctrl}
+        <span style="display:flex;gap:2px;align-items:center">${rotBtn}<button type="button" class="row-icon-btn del" data-del-id="${c.id}" title="Remove">✕</button></span></div>`;
+    }).join("");
+
+    const unitMult = (u) => (u === "MΩ" ? 1e6 : u === "kΩ" ? 1e3 : 1);
+
+    sidebarPartsList.querySelectorAll('input[data-srole="v"]').forEach((inp) => {
+      const saveVal = () => {
+        const id = inp.getAttribute("data-sid");
+        const comp = state.components.find((x) => x.id === id);
+        if (!comp) return;
+        const n = parseFloat(inp.value);
+        if (!isFinite(n)) return;
+        if (comp.type === "resistor") {
+          if (n <= 0) return;
+          const uSel = sidebarPartsList.querySelector(`select[data-sid="${id}"][data-srole="u"]`);
+          comp.value = n * unitMult(uSel ? uSel.value : "Ω");
+        } else if (comp.type === "source") {
+          comp.value = n;
+        }
+        invalidateResults();
+      };
+      inp.addEventListener("change", saveVal);
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); saveVal(); inp.blur(); }
+      });
+    });
+
+    sidebarPartsList.querySelectorAll('select[data-srole="u"]').forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const id = sel.getAttribute("data-sid");
+        const comp = state.components.find((x) => x.id === id);
+        const inp = sidebarPartsList.querySelector(`input[data-sid="${id}"][data-srole="v"]`);
+        if (!comp || !inp) return;
+        const n = parseFloat(inp.value);
+        if (!isFinite(n) || n <= 0) return;
+        comp.value = n * unitMult(sel.value);
+        invalidateResults();
+      });
+    });
+
+    sidebarPartsList.querySelectorAll("button[data-rot-id]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute("data-rot-id");
+        state.selectedId = id;
+        rotateComponentById(id);
+      });
+    });
+
+    sidebarPartsList.querySelectorAll("button[data-del-id]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        deletePart(btn.getAttribute("data-del-id"));
+      });
+    });
+
+    sidebarPartsList.querySelectorAll(".inline-comp-row").forEach((row) => {
+      row.addEventListener("click", (e) => {
+        if (e.target.closest("input, select, button")) return;
+        state.selectedId = row.getAttribute("data-row");
+        drawSchematic();
+        renderSidebarParts();
+        updateSelectionUI();
+      });
+    });
+  }
+
+  /* ---------- Drawing ---------- */
+  function drawBadge(text, x, y, fill, stroke, textColor, id) {
+    ctx.font = `600 ${Math.round(10.5 * state.eff)}px ${MONO}`;
+    const bw = ctx.measureText(text).width + 14;
+    const bh = 21;
+    const bx = x - bw / 2;
+    const by = y - bh / 2;
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = textColor;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillText(text, bx + 7, by + bh / 2 + 0.5);
+    state.valueHitBoxes.push({ id, x: bx, y: by, w: bw, h: bh });
+  }
+
+  function drawSchematic() {
+    const E = state.eff;
+    ctx.clearRect(0, 0, state.W, state.H);
+    state.valueHitBoxes = [];
+
+    if (state.showGrid) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(0,229,255,0.06)";
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < GRID_COLS; gx++) {
+        const a = gridToPx(gx, 0), b = gridToPx(gx, GRID_ROWS - 1);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      for (let gy = 0; gy < GRID_ROWS; gy++) {
+        const a = gridToPx(0, gy), b = gridToPx(GRID_COLS - 1, gy);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(0,229,255,0.35)";
+      for (let gx = 0; gx < GRID_COLS; gx++) {
+        for (let gy = 0; gy < GRID_ROWS; gy++) {
+          const pt = gridToPx(gx, gy);
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 2.4 * E, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    if (state.hoverGrid) {
+      const hp = gridToPx(state.hoverGrid.x, state.hoverGrid.y);
+      ctx.save();
+      ctx.strokeStyle = "#00e5ff";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(hp.x, hp.y, 8 * E, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    if (state.dragStart && state.hoverGrid) {
+      const sPt = gridToPx(state.dragStart.x, state.dragStart.y);
+      const dx = state.hoverGrid.x - state.dragStart.x;
+      const dy = state.hoverGrid.y - state.dragStart.y;
+      const horiz = Math.abs(dx) >= Math.abs(dy);
+      const ex = horiz ? state.hoverGrid.x : state.dragStart.x;
+      const ey = horiz ? state.dragStart.y : state.hoverGrid.y;
+      if (ex !== state.dragStart.x || ey !== state.dragStart.y) {
+        const ePt = gridToPx(ex, ey);
+        ctx.save();
+        ctx.strokeStyle = "#00e5ff";
+        ctx.setLineDash([6, 5]);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(sPt.x, sPt.y); ctx.lineTo(ePt.x, ePt.y); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    const sol = state.solution;
+
+    for (const c of state.components) {
+      const isSel = c.id === state.selectedId;
+      const p1 = gridToPx(c.x1, c.y1);
+
+      if (c.type === "ground") {
+        ctx.save();
+        if (isSel) {
+          ctx.strokeStyle = "rgba(0,229,255,0.55)";
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(p1.x - 18 * E, p1.y - 4 * E, 36 * E, 32 * E);
+          ctx.setLineDash([]);
+        }
+        ctx.shadowColor = "#22e584";
+        ctx.shadowBlur = isSel ? 14 : 7;
+        ctx.strokeStyle = isSel ? "#00e5ff" : "#22e584";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y); ctx.lineTo(p1.x, p1.y + 12 * E);
+        ctx.moveTo(p1.x - 14 * E, p1.y + 12 * E); ctx.lineTo(p1.x + 14 * E, p1.y + 12 * E);
+        ctx.moveTo(p1.x - 9 * E, p1.y + 18 * E); ctx.lineTo(p1.x + 9 * E, p1.y + 18 * E);
+        ctx.moveTo(p1.x - 4 * E, p1.y + 24 * E); ctx.lineTo(p1.x + 4 * E, p1.y + 24 * E);
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
+      const p2 = gridToPx(c.x2, c.y2);
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      const nx = -uy, ny = ux;
+      const midX = (p1.x + p2.x) / 2;
+      const midY = (p1.y + p2.y) / 2;
+
+      ctx.save();
+      ctx.lineCap = "round";
+
+      if (isSel) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(0,229,255,0.55)";
+        ctx.lineWidth = 10 * E;
+        ctx.globalAlpha = 0.28;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.shadowColor = isSel ? "#00e5ff" : "rgba(0,229,255,0.35)";
+      ctx.shadowBlur = isSel ? 14 : 6;
+
+      if (c.type === "wire") {
+        ctx.strokeStyle = isSel ? "#ffffff" : "#00e5ff";
+        ctx.lineWidth = isSel ? 3.2 : 2.2;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      } else if (c.type === "resistor") {
+        const half = Math.min(20 * E, len * 0.28);
+        const sx = midX - ux * half, sy = midY - uy * half;
+        const ex = midX + ux * half, ey = midY + uy * half;
+
+        ctx.strokeStyle = "#00e5ff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y); ctx.lineTo(sx, sy);
+        ctx.moveTo(ex, ey); ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = isSel ? "#ffffff" : "#ffbe2e";
+        ctx.shadowColor = "#ffbe2e";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        const segs = 6, amp = 6.5 * E;
+        for (let i = 1; i < segs; i++) {
+          const t = i / segs;
+          const side = i % 2 === 1 ? 1 : -1;
+          ctx.lineTo(sx + (ex - sx) * t + nx * amp * side, sy + (ey - sy) * t + ny * amp * side);
+        }
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        const br = sol && sol.ok ? sol.branches.find((b) => b.id === c.id) : null;
+        const iTag = br ? ` · I=${fmtSI(br.current, "A", 1)}` : "";
+        ctx.shadowBlur = 0;
+        const editing = state.editingId === c.id;
+        drawBadge(`${c.id} | ${fmtSI(c.value, "Ω", 1)}${iTag}`, midX + nx * 24 * E, midY + ny * 24 * E,
+          editing ? "rgba(0,229,255,0.25)" : "rgba(7,18,36,0.94)",
+          editing || isSel ? "#00e5ff" : "rgba(255,190,46,0.75)", "#ffe699", c.id);
+      } else if (c.type === "source") {
+        const rad = 15 * E;
+        const sx = midX - ux * rad, sy = midY - uy * rad;
+        const ex = midX + ux * rad, ey = midY + uy * rad;
+
+        ctx.strokeStyle = "#00e5ff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y); ctx.lineTo(sx, sy);
+        ctx.moveTo(ex, ey); ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(8,22,44,0.95)";
+        ctx.strokeStyle = isSel ? "#ffffff" : "#00e5ff";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(midX, midY, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.font = `700 ${Math.round(11 * E)}px ${MONO}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#8fb3d4";
+        ctx.fillText("−", midX - ux * 7 * E, midY - uy * 7 * E);
+        ctx.fillStyle = "#00e5ff";
+        ctx.fillText("+", midX + ux * 7 * E, midY + uy * 7 * E);
+
+        const editing = state.editingId === c.id;
+        drawBadge(`${c.id} | ${c.value}V`, midX + nx * 26 * E, midY + ny * 26 * E,
+          editing ? "rgba(0,229,255,0.25)" : "rgba(7,18,36,0.94)", "#00e5ff", "#8ef4ff", c.id);
+      }
+
+      ctx.restore();
+    }
+
+    if (sol && sol.ok) {
+      for (const pt of state.particles) {
+        const br = sol.branches.find((b) => b.id === pt.branchId);
+        if (!br) continue;
+        const a = gridToPx(br.x1, br.y1);
+        const bPt = gridToPx(br.x2, br.y2);
+        const frac = br.current >= 0 ? pt.t : 1 - pt.t; // current > 0 flows x1 → x2
+        ctx.save();
+        ctx.fillStyle = "#22e584";
+        ctx.shadowColor = "#22e584";
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(a.x + (bPt.x - a.x) * frac, a.y + (bPt.y - a.y) * frac, 2.8 * E, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const drawn = new Set();
+      for (const n of sol.nodes) {
+        for (const vKey of n.verts) {
+          if (drawn.has(vKey)) continue;
+          drawn.add(vKey);
+          const [gx, gy] = vKey.split(",").map(Number);
+          const pt = gridToPx(gx, gy);
+          const txt = `${n.name}: ${n.voltage.toFixed(2)}V`;
+          ctx.save();
+          ctx.font = `600 ${Math.round(9.5 * E)}px ${MONO}`;
+          const w = ctx.measureText(txt).width + 10;
+          const h = 16;
+          const bx = pt.x - w / 2;
+          const by = pt.y - 24 * E;
+          ctx.fillStyle = "rgba(6,15,30,0.92)";
+          ctx.strokeStyle = n.name === "GND" ? "#22e584" : "#00e5ff";
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(bx, by, w, h, 4); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = n.name === "GND" ? "#7bf7b8" : "#d8f8ff";
+          ctx.textBaseline = "middle";
+          ctx.textAlign = "left";
+          ctx.fillText(txt, bx + 5, by + h / 2 + 0.5);
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+  function drawScope() {
+    const w = scopeCanvas.clientWidth || 260;
+    const h = scopeCanvas.clientHeight || 82;
+    scopeCtx.clearRect(0, 0, w, h);
+
+    scopeCtx.strokeStyle = "rgba(0,229,255,0.12)";
+    scopeCtx.lineWidth = 1;
+    for (let x = 0; x <= w; x += 26) { scopeCtx.beginPath(); scopeCtx.moveTo(x, 0); scopeCtx.lineTo(x, h); scopeCtx.stroke(); }
+    for (let y = 0; y <= h; y += 20) { scopeCtx.beginPath(); scopeCtx.moveTo(0, y); scopeCtx.lineTo(w, y); scopeCtx.stroke(); }
+
+    // Zero line (the trace can now go negative)
+    scopeCtx.strokeStyle = "rgba(255,190,46,0.28)";
+    scopeCtx.beginPath(); scopeCtx.moveTo(0, h / 2); scopeCtx.lineTo(w, h / 2); scopeCtx.stroke();
+
+    if (state.scopeHistory.length < 2) return;
+    const maxV = Math.max(12, ...state.scopeHistory.map((v) => Math.abs(v)));
+    scopeCtx.save();
+    scopeCtx.strokeStyle = "#00e5ff";
+    scopeCtx.shadowColor = "#00e5ff";
+    scopeCtx.shadowBlur = 6;
+    scopeCtx.lineWidth = 1.8;
+    scopeCtx.beginPath();
+    state.scopeHistory.forEach((v, i) => {
+      const x = (i / (state.scopeHistory.length - 1)) * (w - 8) + 4;
+      const norm = Math.max(-1, Math.min(1, v / maxV)); // −maxV … +maxV
+      const y = h / 2 - norm * (h / 2 - 8);
+      if (i === 0) scopeCtx.moveTo(x, y); else scopeCtx.lineTo(x, y);
+    });
+    scopeCtx.stroke();
+    scopeCtx.restore();
+  }
+
+  // Called after every edit: old results no longer match the circuit, so clear them.
+  function invalidateResults() {
+    state.solution = null;
+    state.particles = [];
+    state.scopeHistory = [];
+    resetResults();
+    renderSidebarParts();
+    drawSchematic();
+    updateSelectionUI();
+  }
+
+  // Called ONLY by the SOLVE button.
+  function solveCircuit() {
+    closePopover();
+    const sol = solveMNA();
+    state.solution = sol;
+    rebuildParticles();
+    updateGaugesAndTables(sol);
+    renderSidebarParts();
+    drawSchematic();
+    updateSelectionUI();
+  }
+
+  /* ---------- Main loop ---------- */
+  let lastTs = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, (now - lastTs) / 1000);
+    lastTs = now;
+
+    if (!state.paused) {
+      state.simSeconds += dt;
+      for (const pt of state.particles) {
+        const speed = Math.min(1.6, Math.max(0.25, Math.abs(pt.current) * 80));
+        pt.t = (pt.t + dt * speed * 0.45) % 1;
+      }
+
+      let sampleV = 0;
+      if (state.solution && state.solution.ok) {
+        const n2 = state.solution.nodes.find((n) => n.name === "N2") || state.solution.nodes[1];
+        sampleV = n2 ? n2.voltage : 0;
+      }
+      if (state.solution && state.solution.ok) {
+        state.scopeHistory.push(sampleV + Math.sin(state.simSeconds * 8) * 0.04 * Math.max(1, Math.abs(sampleV)));
+        if (state.scopeHistory.length > 64) state.scopeHistory.shift();
+      }
+
+      simTelemetryText.textContent = state.solution && state.solution.ok
+        ? `Time: ${state.simSeconds.toFixed(1)}s | Solver: MNA Nodal | Nodes: ${state.solution.nodes.length}`
+        : `Time: ${state.simSeconds.toFixed(1)}s | Solver: MNA Nodal | Not solved yet`;
+      // Only redraw the schematic every frame when something is actually animating.
+      if (state.particles.length) drawSchematic();
+      drawScope();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* ---------- Pointer input ---------- */
+  canvas.addEventListener("pointerdown", (e) => {
+    const pt = getPointer(e);
+    const hitValId = hitTestValueBox(pt.x, pt.y);
+    if (hitValId) {
+      openPopoverFor(hitValId);
+      drawSchematic();
+      renderSidebarParts();
+      return;
+    }
+
+    closePopover();
+
+    if (state.tool === "select") {
+      state.selectedId = hitTestPart(pt.x, pt.y);
+      drawSchematic();
+      renderSidebarParts();
+      updateSelectionUI();
+      return;
+    }
+
+    const g = pxToGrid(pt.x, pt.y);
+    if (!g) return;
+
+    if (state.tool === "ground") {
+      addPart("ground", g.x, g.y, g.x, g.y);
+      invalidateResults();
+      return;
+    }
+
+    state.dragStart = g;
+    state.hoverGrid = g;
+    drawSchematic();
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    const pt = getPointer(e);
+    const g = pxToGrid(pt.x, pt.y);
+    state.hoverGrid = g;
+    if (g) cursorGridReadout.textContent = `GRID (${g.x}, ${g.y})`;
+
+    if (hitTestValueBox(pt.x, pt.y)) canvas.style.cursor = "pointer";
+    else if (state.tool === "select") canvas.style.cursor = hitTestPart(pt.x, pt.y) ? "pointer" : "default";
+    else canvas.style.cursor = "crosshair";
+
+    if (state.dragStart || state.paused) drawSchematic();
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    if (!state.dragStart) { state.hoverGrid = null; drawSchematic(); }
+  });
+
+  window.addEventListener("pointerup", (e) => {
+    if (!state.dragStart) return;
+    const pt = getPointer(e);
+    const endG = pxToGrid(pt.x, pt.y) || state.hoverGrid;
+    const start = state.dragStart;
+    state.dragStart = null;
+    if (endG) {
+      addPart(state.tool, start.x, start.y, endG.x, endG.y);
+      invalidateResults();
+    } else {
+      drawSchematic();
+    }
+  });
+
+  // An interrupted touch (call, gesture, scroll takeover) must not leave a stuck drag.
+  window.addEventListener("pointercancel", () => {
+    if (!state.dragStart) return;
+    state.dragStart = null;
+    drawSchematic();
+  });
+
+  canvas.addEventListener("dblclick", (e) => {
+    const pt = getPointer(e);
+    const id = hitTestPart(pt.x, pt.y);
+    if (id) openPopoverFor(id);
+  });
+
+  window.addEventListener("resize", () => { resizeCanvases(); drawSchematic(); updateSelectionUI(); });
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => { resizeCanvases(); drawSchematic(); updateSelectionUI(); }).observe(stage);
+  }
+
+  window.addEventListener("keydown", (e) => {
+    if (document.activeElement && ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+    if (e.key === "r" || e.key === "R") rotateSelectedPart();
+    else if (e.key === "Delete" || e.key === "Backspace") deletePart(state.selectedId);
+  });
+
+  /* ---------- Buttons ---------- */
+  $("toolSelect").addEventListener("click", () => setActiveTool("select"));
+  $("toolResistor").addEventListener("click", () => setActiveTool("resistor"));
+  $("toolSource").addEventListener("click", () => setActiveTool("source"));
+  $("toolWire").addEventListener("click", () => setActiveTool("wire"));
+  $("toolGround").addEventListener("click", () => setActiveTool("ground"));
+
+  selBarEditBtn.addEventListener("click", () => { if (state.selectedId) openPopoverFor(state.selectedId); });
+  selBarRotateBtn.addEventListener("click", rotateSelectedPart);
+  selBarRemoveBtn.addEventListener("click", () => deletePart(state.selectedId));
+  inspRotateBtn.addEventListener("click", rotateSelectedPart);
+  inspRemoveBtn.addEventListener("click", () => deletePart(state.selectedId));
+  btnRotateSel.addEventListener("click", rotateSelectedPart);
+  btnDeleteSel.addEventListener("click", () => deletePart(state.selectedId));
+
+  $("btnRunMna").addEventListener("click", () => {
+    closePopover();
+    state.paused = false;
+    btnPause.textContent = "❚❚ PAUSE";
+    solveCircuit();
+  });
+
+  btnPause.addEventListener("click", () => {
+    state.paused = !state.paused;
+    btnPause.textContent = state.paused ? "▶ RESUME" : "❚❚ PAUSE";
+    if (state.paused) {
+      liveStatusText.className = "sim-status-live paused";
+      liveStatusText.textContent = "❚❚ SIMULATION PAUSED";
+    } else if (state.solution && state.solution.ok) {
+      liveStatusText.className = "sim-status-live";
+      liveStatusText.textContent = "● LIVE SIMULATION RUNNING";
+    } else if (!state.solution) {
+      liveStatusText.className = "sim-status-live paused";
+      liveStatusText.textContent = "● READY — PRESS SOLVE";
+    }
+  });
+
+  $("btnPreset").addEventListener("click", loadDividerPreset);
+
+  $("btnClear").addEventListener("click", () => {
+    closePopover();
+    state.components = [];
+    state.selectedId = null;
+    state.nextIdx = { V: 1, R: 1, W: 1, G: 1 };
+    invalidateResults();
+  });
+
+  $("btnExport").addEventListener("click", () => {
+    const payload = {
+      simulator: "Circuit Sim v4.3 (MNA)",
+      components: state.components,
+      solution: state.solution && state.solution.ok ? { nodes: state.solution.nodes, branches: state.solution.branches } : null
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "circuit-mna-netlist.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  function setZoom(z) {
+    state.zoom = Math.max(0.8, Math.min(1.25, +z.toFixed(2)));
+    zoomReadout.textContent = `ZOOM ${Math.round(state.zoom * 100)}%`;
+    updateLayout();
+    drawSchematic();
+    updateSelectionUI();
+  }
+  $("btnZoomIn").addEventListener("click", () => setZoom(state.zoom + 0.1));
+  $("btnZoomOut").addEventListener("click", () => setZoom(state.zoom - 0.1));
+
+  btnGridToggle.addEventListener("click", () => {
+    state.showGrid = !state.showGrid;
+    btnGridToggle.textContent = `GRID: ${state.showGrid ? "ON" : "OFF"}`;
+    btnGridToggle.classList.toggle("on", state.showGrid);
+    drawSchematic();
+  });
+
+  /* ---------- Boot ---------- */
+  resizeCanvases();
+  loadDividerPreset();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
