@@ -1,10 +1,10 @@
-# ⚡ Circuit Sim v4.3 — Interactive DC Circuit Simulator (MNA Solver)
+ Circuit Sim v4.3 — Interactive DC Circuit Simulator (MNA Solver)
 
 A zero-dependency, single-file web-based **DC Circuit Simulator** powered by **Modified Nodal Analysis (MNA)**. Designed with a sleek, cyber-HUD interface, it allows students, hobbyists, and engineers to build circuits on an interactive grid, edit component values in real time, and inspect node voltages, branch currents, power dissipation, and the underlying $A \cdot x = b$ system matrix.
 
 ---
 
-## ✨ Features
+## Features
 
 * **Interactive Schematic Editor:**
   * Snap-to-grid placement (`8 × 5` grid) with responsive viewport scaling and zoom controls (`80%` – `125%`).
@@ -26,7 +26,7 @@ A zero-dependency, single-file web-based **DC Circuit Simulator** powered by **M
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 Because **Circuit Sim v4.3** is built as a self-contained, single-file HTML5 application with zero external build tools or dependencies, running it is effortless:
 
@@ -55,7 +55,7 @@ Because **Circuit Sim v4.3** is built as a self-contained, single-file HTML5 app
 
 ---
 
-## 🧮 Mathematical Model (MNA)
+## Mathematical Model (MNA)
 
 The simulator formulates a system of linear equations of size $(N + M) \times (N + M)$, where $N$ is the number of non-ground nodes and $M$ is the number of independent DC voltage sources:
 
@@ -69,7 +69,7 @@ $$\begin{bmatrix} G & B \\ C & D \end{bmatrix} \begin{bmatrix} v \\ j \end{bmatr
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```text
 ├── index.html      # Complete self-contained application (HTML5, CSS3 HUD, Canvas Renderer & MNA Engine)
