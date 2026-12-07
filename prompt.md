@@ -1,8 +1,5 @@
 # Project Specification & Prompt — Circuit Sim v4.3 (DC Circuit Simulator)
 
-Use the prompt below to recreate, extend, or iterate on **Circuit Sim v4.3** using an AI coding assistant.
-
----
 
 ## Prompt
 
